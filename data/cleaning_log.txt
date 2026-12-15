@@ -1,0 +1,60 @@
+FINOPSFLOW DATA CLEANING LOG
+============================
+
+Original rows: 10000
+Original columns: 44
+Duplicate rows removed: 0
+Completely empty columns removed: ['ChargeClass']
+Final rows: 10000
+Final columns: 43
+
+Date conversion errors:
+{'BillingPeriodStart': np.int64(0), 'BillingPeriodEnd': np.int64(0), 'ChargePeriodStart': np.int64(0), 'ChargePeriodEnd': np.int64(0)}
+
+Numeric conversion errors:
+{'BilledCost': np.int64(0), 'EffectiveCost': np.int64(0), 'ContractedCost': np.int64(0), 'ContractedUnitPrice': np.int64(0), 'ListCost': np.int64(0), 'ListUnitPrice': np.int64(0), 'ConsumedQuantity': np.int64(0), 'PricingQuantity': np.int64(0)}
+
+Missing values after cleaning:
+AvailabilityZone              8904
+BilledCost                       0
+BillingAccountId                 0
+BillingAccountName              68
+BillingCurrency                  0
+BillingPeriodEnd                 0
+BillingPeriodStart               0
+ChargeCategory                   0
+ChargeDescription                0
+ChargeFrequency                  0
+ChargePeriodEnd                  0
+ChargePeriodStart                0
+CommitmentDiscountCategory    9971
+CommitmentDiscountId          9971
+CommitmentDiscountName        9997
+CommitmentDiscountStatus      9971
+CommitmentDiscountType        9971
+ConsumedQuantity                36
+ConsumedUnit                    36
+ContractedCost                  68
+ContractedUnitPrice             72
+EffectiveCost                    0
+InvoiceIssuerName                0
+ListCost                         1
+ListUnitPrice                   12
+PricingCategory                 68
+PricingQuantity                  4
+PricingUnit                      4
+ProviderName                     0
+PublisherName                    3
+RegionId                        72
+RegionName                      40
+ResourceId                     868
+ResourceName                  9509
+ResourceType                  8043
+ServiceCategory                  1
+Id                               0
+ServiceName                      0
+SkuId                            4
+SkuPriceId                     104
+SubAccountId                     0
+SubAccountName                   0
+Tags                          3221
