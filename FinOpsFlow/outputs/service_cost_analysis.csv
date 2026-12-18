@@ -1,0 +1,64 @@
+ServiceName,total_cost,percentage_contribution
+Amazon Elastic Compute Cloud,47.0,46.36851200743135
+Virtual Machines,23.44707858781,23.13204563910754
+Azure SQL Database,20.17087612903,19.899861957219954
+Virtual Machine Scale Sets,8.95175680952,8.83148176829433
+COMPUTE,4.0,3.9462563410579876
+Amazon Relational Database Service,4.0,3.9462563410579876
+Amazon Elastic Container Service for Kubernetes,2.0,1.9731281705289938
+Azure DB for MySQL,1.84416,1.8193820234813745
+Amazon Elastic File System,1.0,0.9865640852644969
+OPENSEARCH,1.0,0.9865640852644969
+Amazon Simple Storage Service,1.0,0.9865640852644969
+Azure Monitor,0.4755434575,0.46915409615200354
+Virtual Network,0.401,0.39561219819106325
+Load Balancer,0.37069663557,0.3657159871817436
+Azure Kubernetes Service,0.31311488496000006,0.30890790006326063
+Microsoft Defender for Cloud,0.08108,0.07999061603324539
+Storage Accounts,0.028047206,0.02767036613161491
+Key Vault,0.008175,0.008065161397037262
+Event Grid,9.6e-05,9.47101521853917e-05
+Amazon CloudFront,0.0,0.0
+AWS Backup,0.0,0.0
+AWS CloudTrail,0.0,0.0
+AWS Config,0.0,0.0
+AWS Secrets Manager,0.0,0.0
+AWS Security Hub,0.0,0.0
+AWS Step Functions,0.0,0.0
+AWS Systems Manager,0.0,0.0
+AWS Data Transfer,0.0,0.0
+AWS Glue,0.0,0.0
+AWS Key Management Service,0.0,0.0
+AWS Lambda,0.0,0.0
+Amazon Simple Notification Service,0.0,0.0
+Amazon Simple Email Service,0.0,0.0
+Amazon Route 53,0.0,0.0
+Amazon Redshift,0.0,0.0
+Amazon Lightsail,0.0,0.0
+Amazon OpenSearch Service,0.0,0.0
+Amazon GuardDuty,0.0,0.0
+Amazon Elastic Container Registry Public,0.0,0.0
+Amazon DynamoDB,0.0,0.0
+Amazon Elastic Container Service,0.0,0.0
+Amazon EC2 Container Registry (ECR),0.0,0.0
+Amazon ElastiCache,0.0,0.0
+AWS WAF,0.0,0.0
+AWS X-Ray,0.0,0.0
+Amazon API Gateway,0.0,0.0
+Amazon Virtual Private Cloud,0.0,0.0
+Amazon Simple Queue Service,0.0,0.0
+CloudWatch Events,0.0,0.0
+Elastic Load Balancing,0.0,0.0
+IDENTITY_AND_ACCESS_MANAGEMENT,0.0,0.0
+AmazonCloudWatch,0.0,0.0
+Azure Data Factory,0.0,0.0
+Azure File Sync,0.0,0.0
+BLOCK_STORAGE,0.0,0.0
+NETWORK,0.0,0.0
+ORALB,0.0,0.0
+OBJECTSTORE,0.0,0.0
+ODSP,0.0,0.0
+Azure Machine Learning,-0.039735002850000006,-0.039201126739692435
+Azure Data Factory v2,-0.05,-0.049328204263224845
+Azure Private Link,-0.24,-0.2367753804634792
+Azure App Service,-14.4,-14.206522827808755

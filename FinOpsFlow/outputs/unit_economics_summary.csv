@@ -1,0 +1,9 @@
+metric,value,status,formula,assumption
+total_cloud_cost,101.36188970754,available,Sum of valid cost values,Invalid cost values are excluded from the sum.
+cost_per_customer,,unavailable,Total Cloud Cost / Unique Customer,Uses configured Customer column only; missing columns are unavailable.
+cost_per_order,,unavailable,Total Cloud Cost / Unique Order,Uses configured Order column only; missing columns are unavailable.
+cost_per_transaction,,unavailable,Total Cloud Cost / Unique Transaction,Uses configured Transaction column only; missing columns are unavailable.
+average_monthly_cloud_cost,101.36188970754,available,Total Cloud Cost / Number of distinct valid months,Date column is auto-detected or configured.
+average_cost_per_department,,unavailable,Total Cloud Cost / Unique departments,Requires a configured department column.
+average_cost_per_project,,unavailable,Total Cloud Cost / Unique projects,Requires a configured project column.
+cost_per_cloud_service,1.6089188842466666,available,Total Cloud Cost / Unique cloud services,Uses the configured service column.
