@@ -1,0 +1,13 @@
+metric,value,status,formula,assumption
+total_cloud_cost,151.43009124197,available,sum(BilledCost),Negative credits and adjustments are included.
+cost_per_sub_account,1.781530485199647,available,Billed cost / unique sub-account,Requires sub-account identifiers; absent columns are unavailable.
+cost_per_application,0.08876324222858734,available,billed cost / unique application tag,Application is available only when parsed from Tags.
+average_cost_per_billing_period,151.43009124197,available,billed cost / distinct billing month,Uses the first available configured billing date.
+average_monthly_cloud_cost,151.43009124197,available,billed cost / distinct billing month,Backward-compatible alias for average_cost_per_billing_period.
+cost_per_service,2.4036522419360318,available,billed cost / unique service,Uses ServiceName.
+cost_per_business_unit,0.1468769071212124,available,billed cost / unique business_unit tag,Business unit is available only when parsed from Tags.
+cost_per_customer,,unavailable,Billed cost / unique customer,Requires customer identifiers; absent columns are unavailable.
+cost_per_order,,unavailable,Billed cost / unique order,Requires order identifiers; absent columns are unavailable.
+cost_per_transaction,,unavailable,Billed cost / unique transaction,Requires transaction identifiers; absent columns are unavailable.
+average_cost_per_department,,unavailable,Billed cost / unique department,Requires department identifiers; absent columns are unavailable.
+average_cost_per_project,,unavailable,Billed cost / unique project,Requires project identifiers; absent columns are unavailable.

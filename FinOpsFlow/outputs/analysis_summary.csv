@@ -1,0 +1,2 @@
+billed_cost_column,effective_cost_column,total_billed_cost,total_effective_cost,negative_billed_record_count,effective_minus_billed,total_potential_monthly_savings,total_potential_annual_savings,total_potential_savings_percentage,assumption
+BilledCost,EffectiveCost,151.43009124197,101.36188970754,193,-50.06820153442999,0.0,0.0,0.0,Deduplicated by resource_or_service; null savings are excluded and all estimates are non-guaranteed.
