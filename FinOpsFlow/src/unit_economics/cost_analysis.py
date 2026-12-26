@@ -1,55 +1,71 @@
-"""Service, department, project, and monthly cloud cost analysis."""
+"""Reusable billed-spend, effective-cost, and cost-distribution analysis."""
 
-from typing import Any, Dict, Optional
-
+from typing import Any, Optional
 import pandas as pd
 
 from .config import AnalysisConfig
-from .utils import choose_cost_column, numeric_costs, resolved_config, validate_dataframe
+from .utils import analysis_cost_column, first_date_column, numeric_costs, resolved_config, tag_series, validate_dataframe
 
 
-def _group_cost(df: pd.DataFrame, group_column: Optional[str], cost_column: str) -> pd.DataFrame:
-    if not group_column or group_column not in df.columns:
-        return pd.DataFrame(columns=[group_column or "dimension", "total_cost", "percentage_contribution"])
-    work = pd.DataFrame({"dimension": df[group_column].fillna("Unknown"), "cost": numeric_costs(df, cost_column)})
-    result = work.groupby("dimension", dropna=False)["cost"].sum(min_count=1).reset_index(name="total_cost")
-    total = result["total_cost"].sum()
-    result["percentage_contribution"] = result["total_cost"].div(total).mul(100) if total else 0.0
-    result = result.sort_values("total_cost", ascending=False).reset_index(drop=True)
-    result.rename(columns={"dimension": group_column}, inplace=True)
-    return result
+def _group(label: str, values: Optional[pd.Series], cost: pd.Series, total: float) -> pd.DataFrame:
+    if values is None:
+        return pd.DataFrame(columns=[label, "total_billed_cost", "percentage_contribution"])
+    work = pd.DataFrame({label: values.fillna("Unknown").astype(str), "cost": cost})
+    out = work.groupby(label, dropna=False)["cost"].sum(min_count=1).reset_index(name="total_billed_cost")
+    out["percentage_contribution"] = out["total_billed_cost"].div(total).mul(100) if total else 0.0
+    return out.sort_values("total_billed_cost", ascending=False, ignore_index=True)
 
 
-def analyze_cloud_costs(df: pd.DataFrame, config: Optional[AnalysisConfig] = None) -> Dict[str, Any]:
-    """Return cost breakdowns and highest-cost entities."""
+def _series(df: pd.DataFrame, column: Optional[str]) -> Optional[pd.Series]:
+    return df[column] if column and column in df.columns else None
 
+
+def analyze_cloud_costs(df: pd.DataFrame, config: Optional[AnalysisConfig] = None) -> dict[str, Any]:
+    """Analyze billed spend and retain EffectiveCost as a separate comparison."""
     validate_dataframe(df)
-    config = resolved_config(config)
-    cost_column = choose_cost_column(df, config.cost_column)
-    if cost_column is None:
-        empty = pd.DataFrame()
-        return {"cost_column": None, "service_costs": empty, "department_costs": empty,
-                "project_costs": empty, "monthly_costs": empty, "highest_cost_service": None,
-                "highest_cost_department": None, "highest_cost_project": None}
-
-    service = _group_cost(df, config.service_column, cost_column)
-    department = _group_cost(df, config.department_column, cost_column)
-    project = _group_cost(df, config.project_column, cost_column)
-    date_column = config.date_column or next((c for c in ("ChargePeriodStart", "BillingPeriodStart", "Date") if c in df.columns), None)
-    if date_column:
-        dates = pd.to_datetime(df[date_column], errors="coerce", utc=True)
-        monthly_input = pd.DataFrame({"month": dates.dt.tz_localize(None).dt.to_period("M").astype("string"), "cost": numeric_costs(df, cost_column)})
-        monthly = monthly_input.dropna(subset=["month"]).groupby("month", as_index=False)["cost"].sum(min_count=1).rename(columns={"cost": "total_cost"})
-        monthly["month_over_month_change"] = monthly["total_cost"].pct_change().mul(100)
-    else:
-        monthly = pd.DataFrame(columns=["month", "total_cost", "month_over_month_change"])
-    return {
-        "cost_column": cost_column,
-        "service_costs": service,
-        "department_costs": department,
-        "project_costs": project,
-        "monthly_costs": monthly,
-        "highest_cost_service": service.iloc[0].to_dict() if not service.empty else None,
-        "highest_cost_department": department.iloc[0].to_dict() if not department.empty else None,
-        "highest_cost_project": project.iloc[0].to_dict() if not project.empty else None,
+    cfg = resolved_config(config)
+    billed_col = analysis_cost_column(df, cfg)
+    effective_col = cfg.effective_cost_column if cfg.effective_cost_column in df.columns else None
+    billed = numeric_costs(df, billed_col) if billed_col else pd.Series(index=df.index, dtype=float)
+    effective = numeric_costs(df, effective_col) if effective_col else pd.Series(index=df.index, dtype=float)
+    total = float(billed.sum(min_count=1)) if billed.notna().any() else 0.0
+    result: dict[str, Any] = {
+        "billed_cost_column": billed_col,
+        "effective_cost_column": effective_col,
+        "total_billed_cost": total,
+        "total_effective_cost": float(effective.sum(min_count=1)) if effective.notna().any() else None,
+        "negative_billed_record_count": int((billed < 0).sum()),
     }
+    if result["total_effective_cost"] is not None:
+        result["effective_minus_billed"] = result["total_effective_cost"] - total
+    for key, label, values in (
+        ("service_costs", cfg.service_column, _series(df, cfg.service_column)),
+        ("service_category_costs", cfg.service_category_column, _series(df, cfg.service_category_column)),
+        ("region_costs", cfg.region_column, _series(df, cfg.region_column)),
+        ("sub_account_costs", cfg.sub_account_column, _series(df, cfg.sub_account_column)),
+        ("application_costs", "application", tag_series(df, cfg, "application")),
+        ("business_unit_costs", "business_unit", tag_series(df, cfg, "business_unit")),
+        ("department_costs", cfg.department_column, _series(df, cfg.department_column)),
+        ("charge_category_costs", "ChargeCategory", _series(df, "ChargeCategory")),
+    ):
+        result[key] = _group(label or "dimension", values, billed, total)
+
+    resource_columns = [c for c in (cfg.resource_id_column, cfg.resource_name_column, cfg.resource_type_column, cfg.service_column, cfg.service_category_column, cfg.region_column) if c in df.columns]
+    if resource_columns:
+        resource = df[resource_columns].copy()
+        resource["billed_cost"] = billed
+        resource["effective_cost"] = effective
+        resource["consumed_quantity"] = pd.to_numeric(df["ConsumedQuantity"], errors="coerce") if "ConsumedQuantity" in df else pd.Series(index=df.index, dtype=float)
+        resource["consumed_unit"] = df["ConsumedUnit"] if "ConsumedUnit" in df else pd.Series(index=df.index, dtype=object)
+        resource = resource.groupby(resource_columns, dropna=False, as_index=False).agg({"billed_cost": "sum", "effective_cost": "sum", "consumed_quantity": "sum", "consumed_unit": "first"})
+        resource["percentage_contribution"] = resource["billed_cost"].div(total).mul(100) if total else 0.0
+        result["resource_costs"] = resource.sort_values("billed_cost", ascending=False, ignore_index=True)
+    else:
+        result["resource_costs"] = pd.DataFrame()
+    date_column = first_date_column(df, cfg)
+    if date_column:
+        dates = pd.to_datetime(df[date_column], errors="coerce", utc=True).dt.tz_localize(None).dt.to_period("M").astype("string")
+        result["monthly_costs"] = pd.DataFrame({"billing_period": dates, "billed_cost": billed}).dropna(subset=["billing_period"]).groupby("billing_period", as_index=False)["billed_cost"].sum()
+    else:
+        result["monthly_costs"] = pd.DataFrame(columns=["billing_period", "billed_cost"])
+    return result

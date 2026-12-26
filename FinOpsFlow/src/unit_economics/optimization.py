@@ -1,68 +1,50 @@
-"""Rule-based cost optimization recommendations and savings estimates."""
+"""Evidence-based optimization recommendations and conservative savings totals."""
 
-from typing import Any, Dict, Optional
-
+from typing import Any, Optional
 import pandas as pd
 
 from .config import AnalysisConfig, OptimizationConfig
 from .resource_detection import detect_underutilized_resources
-from .utils import choose_cost_column, numeric_costs, resolved_config, validate_dataframe
+from .utils import analysis_cost_column, resolved_config, validate_dataframe
 
 
-def generate_optimization_recommendations(
-    df: pd.DataFrame,
-    config: Optional[OptimizationConfig] = None,
-    analysis_config: Optional[AnalysisConfig] = None,
-) -> pd.DataFrame:
-    """Generate one recommendation per resource to prevent double-counting."""
+RECOMMENDATION_COLUMNS = ["resource_or_service", "current_cost", "identified_issue", "recommended_action", "priority", "reason", "estimated_monthly_savings", "estimated_annual_savings", "assumptions"]
 
+
+def generate_optimization_recommendations(df: pd.DataFrame, config: Optional[OptimizationConfig] = None, analysis_config: Optional[AnalysisConfig] = None) -> pd.DataFrame:
+    """Generate deduplicated recommendations; unsupported savings are left null."""
     validate_dataframe(df)
-    config = config or OptimizationConfig()
-    analysis_config = resolved_config(analysis_config)
-    cost_column = choose_cost_column(df, analysis_config.cost_column)
-    columns = ["resource_or_service", "current_monthly_cost", "identified_issue", "suggested_optimization", "estimated_monthly_savings", "estimated_annual_savings", "priority", "explanation"]
+    cfg = config or OptimizationConfig()
+    acfg = resolved_config(analysis_config)
+    cost_column = analysis_cost_column(df, acfg)
     if cost_column is None or df.empty:
-        return pd.DataFrame(columns=columns)
-    detected = detect_underutilized_resources(df, config.thresholds, analysis_config)
-    recommendations = []
-    for _, row in detected.iterrows():
-        cost = float(row["monthly_cost"]) if pd.notna(row["monthly_cost"]) else 0.0
-        status = row["optimization_status"]
+        return pd.DataFrame(columns=RECOMMENDATION_COLUMNS)
+    detected = detect_underutilized_resources(df, cfg.thresholds, acfg)
+    rows = []
+    for _, item in detected.iterrows():
+        key = item["resource_id"] if pd.notna(item["resource_id"]) and not item["missing_resource_id"] else item["service_name"]
+        key = str(key) if pd.notna(key) else "Unknown"
+        cost = float(item["billed_cost"]) if pd.notna(item["billed_cost"]) else 0.0
+        status = item.get("optimization_status", "")
         if status == "Potentially underutilized":
-            percent, issue, suggestion, priority = config.rightsizing_savings_percent, "Low utilization", "Rightsize or schedule the resource after validating workload requirements.", "High"
-        elif status == "Cost review candidate":
-            percent, issue, suggestion, priority = config.expensive_service_savings_percent, "Utilization data unavailable for a cost-bearing resource", "Collect utilization telemetry and review resource ownership before changing it.", "Medium"
+            issue, action, priority, reason, percent = "Utilization metric breaches configured threshold", "Validate workload requirements and evaluate rightsizing or scheduling", "High", item["reason"], cfg.rightsizing_savings_percent
+        elif item["missing_resource_id"]:
+            issue, action, priority, reason, percent = "Resource identifier is missing", "Resolve ownership/resource mapping before optimization", "High", item["reason"], None
+        elif item["high_cost_flag"]:
+            issue, action, priority, reason, percent = "High billed-cost resource requires review", "Investigate service, resource ownership, usage pattern, and telemetry", "Medium", item["reason"], None
         else:
             continue
-        savings = cost * percent / 100
-        name = row["resource_id"] if pd.notna(row["resource_id"]) and row["resource_id"] else row["cloud_service"]
-        recommendations.append({
-            "resource_or_service": name if pd.notna(name) else "Unknown",
-            "current_monthly_cost": cost,
-            "identified_issue": issue,
-            "suggested_optimization": suggestion,
-            "estimated_monthly_savings": savings,
-            "estimated_annual_savings": savings * 12,
-            "priority": priority,
-            "explanation": "Savings are illustrative estimates based on configurable assumptions, not guaranteed reductions.",
-        })
-    result = pd.DataFrame(recommendations, columns=columns)
-    if result.empty:
-        return result
-    return result.drop_duplicates(subset=["resource_or_service"], keep="first").reset_index(drop=True)
+        monthly = cost * percent / 100 if percent is not None else None
+        rows.append({"resource_or_service": key, "current_cost": cost, "identified_issue": issue, "recommended_action": action, "priority": priority, "reason": reason, "estimated_monthly_savings": monthly, "estimated_annual_savings": monthly * 12 if monthly is not None else None, "assumptions": f"{percent:g}% illustrative assumption; not guaranteed." if percent is not None else "Insufficient evidence for a defensible savings estimate."})
+    return pd.DataFrame(rows, columns=RECOMMENDATION_COLUMNS).drop_duplicates("resource_or_service", ignore_index=True)
 
 
-def calculate_potential_savings(recommendations: pd.DataFrame, total_monthly_cloud_cost: Optional[float] = None) -> Dict[str, Any]:
-    """Aggregate recommendation savings and percentage without double-counting."""
-
+def calculate_potential_savings(recommendations: pd.DataFrame, total_monthly_cloud_cost: Optional[float] = None) -> dict[str, Any]:
+    """Sum one row per resource/service and ignore missing savings estimates."""
     validate_dataframe(recommendations)
-    if recommendations.empty:
+    if recommendations.empty or "estimated_monthly_savings" not in recommendations:
         monthly = 0.0
     else:
-        deduped = recommendations.drop_duplicates(subset=["resource_or_service"])
-        monthly = float(pd.to_numeric(deduped["estimated_monthly_savings"], errors="coerce").fillna(0).sum())
-    annual = monthly * 12
-    percentage = (monthly / total_monthly_cloud_cost * 100) if total_monthly_cloud_cost and total_monthly_cloud_cost > 0 else None
-    return {"total_potential_monthly_savings": monthly, "total_potential_annual_savings": annual,
-            "total_potential_savings_percentage": percentage,
-            "assumption": "Recommendations are deduplicated by resource_or_service; savings are estimates."}
+        unique = recommendations.drop_duplicates("resource_or_service")
+        monthly = float(pd.to_numeric(unique["estimated_monthly_savings"], errors="coerce").fillna(0).sum())
+    return {"total_potential_monthly_savings": monthly, "total_potential_annual_savings": monthly * 12, "total_potential_savings_percentage": (monthly / total_monthly_cloud_cost * 100 if total_monthly_cloud_cost and total_monthly_cloud_cost > 0 else None), "assumption": "Deduplicated by resource_or_service; null savings are excluded and all estimates are non-guaranteed."}

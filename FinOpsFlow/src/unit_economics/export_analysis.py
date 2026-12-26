@@ -1,36 +1,49 @@
-"""Command-line export for FinOpsFlow's unit economics analysis."""
+"""CLI that exports Member 3 analysis reports."""
 
 import argparse
 from pathlib import Path
+import pandas as pd
 
 from .calculations import calculate_unit_economics
 from .config import AnalysisConfig
 from .cost_analysis import analyze_cloud_costs
 from .optimization import calculate_potential_savings, generate_optimization_recommendations
-from .resource_detection import detect_underutilized_resources
+from .resource_detection import detect_expensive_resources
 from .utils import load_csv
 
 
+def export_analysis(input_csv: str | Path, output_dir: str | Path = "outputs") -> dict[str, Path]:
+    df = load_csv(input_csv)
+    target = Path(output_dir)
+    target.mkdir(parents=True, exist_ok=True)
+    cfg = AnalysisConfig()
+    unit = calculate_unit_economics(df, cfg)
+    costs = analyze_cloud_costs(df, cfg)
+    resources = detect_expensive_resources(df, analysis_config=cfg)
+    recommendations = generate_optimization_recommendations(df, analysis_config=cfg)
+    savings = calculate_potential_savings(recommendations, unit["total_cloud_cost"]["value"])
+    paths = {
+        "unit_economics_summary": target / "unit_economics_summary.csv",
+        "service_cost_analysis": target / "service_cost_analysis.csv",
+        "resource_cost_analysis": target / "resource_cost_analysis.csv",
+        "optimization_recommendations": target / "optimization_recommendations.csv",
+        "analysis_summary": target / "analysis_summary.csv",
+    }
+    pd.DataFrame([{ "metric": key, **value } for key, value in unit.items() if isinstance(value, dict)]).to_csv(paths["unit_economics_summary"], index=False)
+    costs["service_costs"].to_csv(paths["service_cost_analysis"], index=False)
+    resources.to_csv(paths["resource_cost_analysis"], index=False)
+    recommendations.to_csv(paths["optimization_recommendations"], index=False)
+    summary = {k: v for k, v in costs.items() if not isinstance(v, pd.DataFrame)} | savings
+    pd.DataFrame([summary]).to_csv(paths["analysis_summary"], index=False)
+    return paths
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Export FinOpsFlow unit economics outputs")
+    parser = argparse.ArgumentParser(description="Export FinOpsFlow unit economics and cost optimization reports")
     parser.add_argument("input_csv", type=Path)
     parser.add_argument("--output-dir", type=Path, default=Path("outputs"))
     args = parser.parse_args()
-    df = load_csv(args.input_csv)
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    config = AnalysisConfig()
-    unit = calculate_unit_economics(df, config)
-    costs = analyze_cloud_costs(df, config)
-    recommendations = generate_optimization_recommendations(df, analysis_config=config)
-    total = unit["total_cloud_cost"]["value"]
-    savings = calculate_potential_savings(recommendations, total)
-    import pandas as pd
-    pd.DataFrame([{"metric": key, **value} for key, value in unit.items() if isinstance(value, dict)]).to_csv(args.output_dir / "unit_economics_summary.csv", index=False)
-    costs["service_costs"].to_csv(args.output_dir / "service_cost_analysis.csv", index=False)
-    detected = detect_underutilized_resources(df, config=config)
-    detected.to_csv(args.output_dir / "resource_optimization.csv", index=False)
-    recommendations.to_csv(args.output_dir / "cost_recommendations.csv", index=False)
-    pd.DataFrame([savings]).to_csv(args.output_dir / "analysis_summary.csv", index=False)
+    export_analysis(args.input_csv, args.output_dir)
 
 
 if __name__ == "__main__":
